@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from "react";
 
+import api from "../api/api";
+
 interface User {
   id: number;
   email: string;
@@ -19,6 +21,7 @@ interface AuthContextType {
   logout: () => void;
 
   isAuthenticated: boolean;
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -32,7 +35,9 @@ export function AuthProvider({ children }: Props) {
     localStorage.getItem("token")
   );
 
-  const [user] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+
+  const [isLoading, setIsLoading] = useState(true);
 
   const login = (jwt: string) => {
     localStorage.setItem("token", jwt);
@@ -42,14 +47,38 @@ export function AuthProvider({ children }: Props) {
   const logout = () => {
     localStorage.removeItem("token");
     setToken(null);
+    setUser(null);
   };
 
   useEffect(() => {
-    const stored = localStorage.getItem("token");
+    const loadUser = async () => {
+      const storedToken = localStorage.getItem("token");
 
-    if (stored) {
-      setToken(stored);
-    }
+      if (!storedToken) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const response = await api.get("/auth/me", {
+          headers: {
+            Authorization: `Bearer ${storedToken}`,
+          },
+        });
+
+        setUser(response.data);
+      } catch (error) {
+        console.error("Failed to load user:", error);
+
+        localStorage.removeItem("token");
+        setToken(null);
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadUser();
   }, []);
 
   return (
@@ -60,6 +89,7 @@ export function AuthProvider({ children }: Props) {
         login,
         logout,
         isAuthenticated: !!token,
+        isLoading,
       }}
     >
       {children}

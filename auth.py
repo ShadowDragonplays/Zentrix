@@ -1,7 +1,8 @@
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
-from services.google_service import verify_google_token
-from pydantic import BaseModel
+
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
@@ -11,26 +12,41 @@ from sqlalchemy.orm import Session
 
 from database import SessionLocal
 from models import User
-import os
-SECRET_KEY = os.getenv("Auth_Secret")
-if not SECRET_KEY:
+from services.google_service import verify_google_token
+
+
+# Load environment variables from .env
+load_dotenv()
+
+
+# JWT Configuration
+SECRET = os.getenv("Auth_Secret")
+
+if not SECRET:
     raise RuntimeError("Auth_Secret environment variable is not set")
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+
+# Router
 router = APIRouter(
     prefix="/api/auth",
-    tags=["Authentication"]
+    tags=["Authentication"],
 )
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
+
+# Password Hashing
 bcrypt_context = CryptContext(
     schemes=["bcrypt"],
-    deprecated="auto"
+    deprecated="auto",
 )
 
-oauth2_bearer = OAuth2PasswordBearer(tokenUrl="api/auth/token")
+
+# OAuth2
+oauth2_bearer = OAuth2PasswordBearer(
+    tokenUrl="/api/auth/token",
+)
 
 
 class CreateUserRequest(BaseModel):
@@ -82,7 +98,7 @@ def create_access_token(email: str, user_id: int):
         "exp": expire,
     }
 
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(payload, SECRET, algorithm=ALGORITHM)
 
 
 async def get_current_user(
@@ -97,7 +113,7 @@ async def get_current_user(
     try:
         payload = jwt.decode(
             token,
-            SECRET_KEY,
+            SECRET,
             algorithms=[ALGORITHM],
         )
 
